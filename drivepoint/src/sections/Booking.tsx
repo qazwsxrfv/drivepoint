@@ -1,0 +1,315 @@
+import { FormEvent, useState } from 'react';
+import { CheckCircle2, Loader2, Send, AlertCircle, CalendarCheck, ShieldCheck } from 'lucide-react';
+import { SectionHeading } from '@/components/SectionHeading';
+import { Reveal } from '@/components/Reveal';
+
+type Fields = {
+  name: string;
+  phone: string;
+  carBrand: string;
+  service: string;
+  date: string;
+};
+type Errors = Partial<Record<keyof Fields, string>>;
+
+const INITIAL: Fields = { name: '', phone: '', carBrand: '', service: '', date: '' };
+
+const SERVICES = [
+  'Компьютерная диагностика',
+  'Замена масла',
+  'Ремонт тормозной системы',
+  'Ремонт подвески',
+  'Шиномонтаж',
+  'Техническое обслуживание',
+];
+
+const PHONE_RE = /^\+?[0-9\s()-]{10,18}$/;
+
+function validate(fields: Fields): Errors {
+  const errors: Errors = {};
+  if (!fields.name.trim()) errors.name = 'Пожалуйста, введите ваше имя.';
+  else if (fields.name.trim().length < 2) errors.name = 'Имя должно содержать минимум 2 символа.';
+
+  if (!fields.phone.trim()) errors.phone = 'Пожалуйста, введите номер телефона.';
+  else if (!PHONE_RE.test(fields.phone.trim()))
+    errors.phone = 'Введите корректный номер, например +7 (999) 123-45-67.';
+
+  if (!fields.carBrand.trim()) errors.carBrand = 'Укажите марку автомобиля.';
+
+  if (!fields.service) errors.service = 'Выберите услугу.';
+
+  if (!fields.date) errors.date = 'Выберите желаемую дату визита.';
+  else {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (new Date(fields.date) < today) errors.date = 'Дата не может быть в прошлом.';
+  }
+
+  return errors;
+}
+
+const inputClass = (hasError: boolean) =>
+  `w-full rounded-xl border bg-graphite-950/80 px-4 py-3 text-sm text-white placeholder-zinc-500 outline-none transition-colors duration-200 focus:ring-2 focus:ring-brand-500/40 ${
+    hasError
+      ? 'border-red-500/60 focus:border-red-500'
+      : 'border-white/10 hover:border-white/20 focus:border-brand-500'
+  }`;
+
+export function Booking() {
+  const [fields, setFields] = useState<Fields>(INITIAL);
+  const [errors, setErrors] = useState<Errors>({});
+  const [touched, setTouched] = useState<Partial<Record<keyof Fields, boolean>>>({});
+  const [status, setStatus] = useState<'idle' | 'sending' | 'sent'>('idle');
+
+  const set = (key: keyof Fields, value: string) => {
+    const updated = { ...fields, [key]: value };
+    setFields(updated);
+    if (touched[key]) {
+      setErrors((e) => ({ ...e, [key]: validate(updated)[key] }));
+    }
+  };
+
+  const blur = (key: keyof Fields) => {
+    setTouched((t) => ({ ...t, [key]: true }));
+    setErrors((e) => ({ ...e, [key]: validate(fields)[key] }));
+  };
+
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const validation = validate(fields);
+    setErrors(validation);
+    setTouched({ name: true, phone: true, carBrand: true, service: true, date: true });
+    if (Object.keys(validation).length > 0) {
+      const first = ['name', 'phone', 'carBrand', 'service', 'date'].find(
+        (k) => validation[k as keyof Errors]
+      );
+      document.getElementById(`booking-${first}`)?.focus();
+      return;
+    }
+    setStatus('sending');
+    // Демо-форма: заявка никуда не отправляется.
+    window.setTimeout(() => {
+      setStatus('sent');
+      setFields(INITIAL);
+      setTouched({});
+      setErrors({});
+    }, 900);
+  };
+
+  const err = (key: keyof Fields) => (touched[key] ? errors[key] : undefined);
+
+  const minDate = new Date().toISOString().split('T')[0];
+
+  return (
+    <section id="booking" className="scroll-mt-24 relative overflow-hidden py-24 lg:py-32">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand-500/60 to-transparent"
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -top-24 right-0 h-96 w-96 rounded-full bg-brand-500/10 blur-[130px]"
+      />
+
+      <div className="relative mx-auto max-w-7xl px-6 lg:px-8">
+        <div className="grid gap-12 lg:grid-cols-5 lg:gap-16">
+          <Reveal className="lg:col-span-2">
+            <SectionHeading
+              align="left"
+              eyebrow="Онлайн-запись"
+              title="Запишитесь на обслуживание"
+              description="Оставьте заявку — администратор перезвонит в течение 15 минут в рабочее время, подтвердит дату и зафиксирует цену."
+            />
+            <ul className="mt-10 space-y-5">
+              {[
+                { icon: CalendarCheck, text: 'Выберите удобную дату и услугу — остальное сделаем мы.' },
+                { icon: CheckCircle2, text: 'Бесплатная диагностика при первом визите.' },
+                { icon: ShieldCheck, text: 'Гарантия до 24 месяцев на все виды работ.' },
+              ].map((item) => (
+                <li key={item.text} className="flex items-start gap-4">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-500/15 text-brand-500">
+                    <item.icon className="h-5 w-5" aria-hidden />
+                  </span>
+                  <p className="pt-2 text-sm leading-relaxed text-zinc-300">{item.text}</p>
+                </li>
+              ))}
+            </ul>
+          </Reveal>
+
+          <Reveal delay={120} className="lg:col-span-3">
+            <div className="rounded-3xl border border-white/5 bg-graphite-850 p-8 lg:p-10">
+              {status === 'sent' ? (
+                <div
+                  className="flex h-full min-h-[440px] flex-col items-center justify-center text-center"
+                  role="status"
+                >
+                  <span className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-400">
+                    <CheckCircle2 className="h-8 w-8" aria-hidden />
+                  </span>
+                  <h3 className="mt-6 font-display text-2xl font-extrabold uppercase text-white">
+                    Заявка принята!
+                  </h3>
+                  <p className="mt-3 max-w-sm text-sm leading-relaxed text-zinc-400">
+                    Это демонстрационная форма — данные никуда не отправляются и остались в вашем
+                    браузере. В реальной работе администратор связался бы с вами для подтверждения.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setStatus('idle')}
+                    className="mt-8 rounded-full border border-white/15 px-6 py-2.5 text-sm font-semibold text-zinc-200 transition-colors hover:border-brand-500 hover:text-brand-400"
+                  >
+                    Отправить ещё одну заявку
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleSubmit} noValidate aria-label="Форма записи на обслуживание">
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="booking-name" className="mb-2 block text-sm font-semibold text-zinc-200">
+                        Имя <span className="text-brand-500" aria-hidden>*</span>
+                      </label>
+                      <input
+                        id="booking-name"
+                        name="name"
+                        type="text"
+                        autoComplete="name"
+                        placeholder="Иван Петров"
+                        value={fields.name}
+                        onChange={(e) => set('name', e.target.value)}
+                        onBlur={() => blur('name')}
+                        aria-invalid={Boolean(err('name'))}
+                        aria-describedby={err('name') ? 'booking-name-error' : undefined}
+                        className={inputClass(Boolean(err('name')))}
+                      />
+                      {err('name') && <FieldError id="booking-name-error" message={err('name')!} />}
+                    </div>
+
+                    <div>
+                      <label htmlFor="booking-phone" className="mb-2 block text-sm font-semibold text-zinc-200">
+                        Телефон <span className="text-brand-500" aria-hidden>*</span>
+                      </label>
+                      <input
+                        id="booking-phone"
+                        name="phone"
+                        type="tel"
+                        autoComplete="tel"
+                        placeholder="+7 (999) 123-45-67"
+                        value={fields.phone}
+                        onChange={(e) => set('phone', e.target.value)}
+                        onBlur={() => blur('phone')}
+                        aria-invalid={Boolean(err('phone'))}
+                        aria-describedby={err('phone') ? 'booking-phone-error' : undefined}
+                        className={inputClass(Boolean(err('phone')))}
+                      />
+                      {err('phone') && <FieldError id="booking-phone-error" message={err('phone')!} />}
+                    </div>
+
+                    <div>
+                      <label htmlFor="booking-carBrand" className="mb-2 block text-sm font-semibold text-zinc-200">
+                        Марка автомобиля <span className="text-brand-500" aria-hidden>*</span>
+                      </label>
+                      <input
+                        id="booking-carBrand"
+                        name="carBrand"
+                        type="text"
+                        placeholder="Toyota Camry"
+                        value={fields.carBrand}
+                        onChange={(e) => set('carBrand', e.target.value)}
+                        onBlur={() => blur('carBrand')}
+                        aria-invalid={Boolean(err('carBrand'))}
+                        aria-describedby={err('carBrand') ? 'booking-carBrand-error' : undefined}
+                        className={inputClass(Boolean(err('carBrand')))}
+                      />
+                      {err('carBrand') && (
+                        <FieldError id="booking-carBrand-error" message={err('carBrand')!} />
+                      )}
+                    </div>
+
+                    <div>
+                      <label htmlFor="booking-service" className="mb-2 block text-sm font-semibold text-zinc-200">
+                        Услуга <span className="text-brand-500" aria-hidden>*</span>
+                      </label>
+                      <select
+                        id="booking-service"
+                        name="service"
+                        value={fields.service}
+                        onChange={(e) => set('service', e.target.value)}
+                        onBlur={() => blur('service')}
+                        aria-invalid={Boolean(err('service'))}
+                        aria-describedby={err('service') ? 'booking-service-error' : undefined}
+                        className={`${inputClass(Boolean(err('service')))} ${fields.service ? 'text-white' : 'text-zinc-500'}`}
+                      >
+                        <option value="" disabled>
+                          Выберите услугу
+                        </option>
+                        {SERVICES.map((s) => (
+                          <option key={s} value={s} className="bg-graphite-900 text-white">
+                            {s}
+                          </option>
+                        ))}
+                      </select>
+                      {err('service') && (
+                        <FieldError id="booking-service-error" message={err('service')!} />
+                      )}
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label htmlFor="booking-date" className="mb-2 block text-sm font-semibold text-zinc-200">
+                        Желаемая дата <span className="text-brand-500" aria-hidden>*</span>
+                      </label>
+                      <input
+                        id="booking-date"
+                        name="date"
+                        type="date"
+                        min={minDate}
+                        value={fields.date}
+                        onChange={(e) => set('date', e.target.value)}
+                        onBlur={() => blur('date')}
+                        aria-invalid={Boolean(err('date'))}
+                        aria-describedby={err('date') ? 'booking-date-error' : undefined}
+                        className={`${inputClass(Boolean(err('date')))} [color-scheme:dark]`}
+                      />
+                      {err('date') && <FieldError id="booking-date-error" message={err('date')!} />}
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={status === 'sending'}
+                    className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-full bg-brand-500 px-7 py-4 text-sm font-bold uppercase tracking-wide text-white shadow-lg shadow-brand-600/30 transition-all duration-300 hover:bg-brand-600 hover:shadow-brand-600/50 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {status === 'sending' ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                        Отправляем…
+                      </>
+                    ) : (
+                      <>
+                        Отправить заявку
+                        <Send className="h-4 w-4" aria-hidden />
+                      </>
+                    )}
+                  </button>
+
+                  <p className="mt-4 text-center text-xs text-zinc-500">
+                    Нажимая кнопку, вы соглашаетесь на обработку указанных данных. Демо-режим:
+                    данные не покидают ваш браузер.
+                  </p>
+                </form>
+              )}
+            </div>
+          </Reveal>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function FieldError({ id, message }: { id: string; message: string }) {
+  return (
+    <p id={id} role="alert" className="mt-2 flex items-center gap-1.5 text-xs text-red-400">
+      <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      {message}
+    </p>
+  );
+}
