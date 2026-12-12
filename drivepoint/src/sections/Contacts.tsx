@@ -34,7 +34,7 @@ export function Contacts() {
               </span>
               <h3 className="mt-5 font-display text-lg font-bold uppercase text-white">Адрес</h3>
               <p className="mt-3 text-sm leading-relaxed text-zinc-400">
-                г. Пенза, ул. Пушкина , д. 1, стр. 2
+                г. Москва, ул. Автозаводская, д. 1, стр. 2
               </p>
               <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-zinc-500">
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-500" aria-hidden />
@@ -42,6 +42,7 @@ export function Contacts() {
               </p>
             </div>
           </Reveal>
+
           <Reveal delay={100}>
             <div className="h-full rounded-2xl border border-white/5 bg-graphite-850 p-8 transition-colors duration-300 hover:border-brand-500/30">
               <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-500/15 text-brand-500">

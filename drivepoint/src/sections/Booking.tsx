@@ -1,7 +1,18 @@
 import { FormEvent, useState } from 'react';
-import { CheckCircle2, Loader2, Send, AlertCircle, CalendarCheck, ShieldCheck } from 'lucide-react';
+import {
+  CheckCircle2,
+  Loader2,
+  Send,
+  AlertCircle,
+  CalendarCheck,
+  ShieldCheck,
+  XCircle,
+} from 'lucide-react';
 import { SectionHeading } from '@/components/SectionHeading';
 import { Reveal } from '@/components/Reveal';
+
+const WEB3FORMS_ENDPOINT = 'https://api.web3forms.com/submit';
+const WEB3FORMS_ACCESS_KEY = '7d78279b-cdbf-480f-bebd-3c8d9b98aa79';
 
 type Fields = {
   name: string;
@@ -59,7 +70,8 @@ export function Booking() {
   const [fields, setFields] = useState<Fields>(INITIAL);
   const [errors, setErrors] = useState<Errors>({});
   const [touched, setTouched] = useState<Partial<Record<keyof Fields, boolean>>>({});
-  const [status, setStatus] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const [errorMessage, setErrorMessage] = useState('');
 
   const set = (key: keyof Fields, value: string) => {
     const updated = { ...fields, [key]: value };
@@ -74,7 +86,7 @@ export function Booking() {
     setErrors((e) => ({ ...e, [key]: validate(fields)[key] }));
   };
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const validation = validate(fields);
     setErrors(validation);
@@ -87,13 +99,41 @@ export function Booking() {
       return;
     }
     setStatus('sending');
-    // Демо-форма: заявка никуда не отправляется.
-    window.setTimeout(() => {
+    setErrorMessage('');
+    try {
+      const response = await fetch(WEB3FORMS_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          access_key: WEB3FORMS_ACCESS_KEY,
+          subject: 'Новая заявка с сайта Drivepoint',
+          from_name: 'Сайт Drivepoint',
+          'Имя клиента': fields.name.trim(),
+          'Телефон': fields.phone.trim(),
+          'Марка автомобиля': fields.carBrand.trim(),
+          'Услуга / Комментарий': fields.service,
+          'Желаемая дата': fields.date,
+        }),
+      });
+      const result = (await response.json()) as { success?: boolean; message?: string };
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || `Код ошибки: ${response.status}`);
+      }
       setStatus('sent');
       setFields(INITIAL);
       setTouched({});
       setErrors({});
-    }, 900);
+    } catch (error) {
+      setStatus('error');
+      setErrorMessage(
+        error instanceof Error && error.message
+          ? `Не удалось отправить заявку. ${error.message}. Попробуйте ещё раз или позвоните нам.`
+          : 'Не удалось отправить заявку. Проверьте подключение к интернету и попробуйте ещё раз.'
+      );
+    }
   };
 
   const err = (key: keyof Fields) => (touched[key] ? errors[key] : undefined);
@@ -147,11 +187,11 @@ export function Booking() {
                     <CheckCircle2 className="h-8 w-8" aria-hidden />
                   </span>
                   <h3 className="mt-6 font-display text-2xl font-extrabold uppercase text-white">
-                    Заявка принята!
+                    Заявка отправлена!
                   </h3>
                   <p className="mt-3 max-w-sm text-sm leading-relaxed text-zinc-400">
-                    Это демонстрационная форма — данные никуда не отправляются и остались в вашем
-                    браузере. В реальной работе администратор связался бы с вами для подтверждения.
+                    Мы скоро свяжемся с вами. Администратор перезвонит в рабочее время, подтвердит
+                    дату и зафиксирует стоимость.
                   </p>
                   <button
                     type="button"
@@ -281,7 +321,7 @@ export function Booking() {
                     {status === 'sending' ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                        Отправляем…
+                        Отправка...
                       </>
                     ) : (
                       <>
@@ -291,9 +331,19 @@ export function Booking() {
                     )}
                   </button>
 
+                  {status === 'error' && errorMessage && (
+                    <p
+                      role="alert"
+                      className="mt-4 flex items-start gap-2 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm leading-relaxed text-red-300"
+                    >
+                      <XCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                      {errorMessage}
+                    </p>
+                  )}
+
                   <p className="mt-4 text-center text-xs text-zinc-500">
-                    Нажимая кнопку, вы соглашаетесь на обработку указанных данных. Демо-режим:
-                    данные не покидают ваш браузер.
+                    Нажимая кнопку, вы соглашаетесь на обработку указанных данных. Заявка
+                    отправляется на почту автосервиса.
                   </p>
                 </form>
               )}
