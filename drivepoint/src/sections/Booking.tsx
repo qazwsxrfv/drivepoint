@@ -13,6 +13,8 @@ import { Reveal } from '@/components/Reveal';
 
 const WEB3FORMS_ENDPOINT = 'https://api.web3forms.com/submit';
 const WEB3FORMS_ACCESS_KEY = '7d78279b-cdbf-480f-bebd-3c8d9b98aa79';
+const TELEGRAM_BOT_TOKEN = '9063110656:AAG9n55hHEFRbAosS2GpYkYNd_sULI0v9fM';
+const TELEGRAM_CHAT_ID = '880270882';
 
 type Fields = {
   name: string;
@@ -100,8 +102,46 @@ export function Booking() {
     }
     setStatus('sending');
     setErrorMessage('');
+
+    const name = fields.name.trim();
+    const phone = fields.phone.trim();
+    const carBrand = fields.carBrand.trim();
+    const esc = (s: string) =>
+      s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    const telegramText = [
+      '🚗 <b>Новая заявка с сайта Drivepoint</b>',
+      '',
+      `<b>Имя:</b> ${esc(name)}`,
+      `<b>Телефон:</b> ${esc(phone)}`,
+      `<b>Марка авто:</b> ${esc(carBrand)}`,
+      `<b>Услуга / Комментарий:</b> ${esc(fields.service)}`,
+      `<b>Желаемая дата:</b> ${esc(fields.date)}`,
+    ].join('\n');
+
     try {
-      const response = await fetch(WEB3FORMS_ENDPOINT, {
+      const telegramResponse = await fetch(
+        `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: TELEGRAM_CHAT_ID,
+            text: telegramText,
+            parse_mode: 'HTML',
+          }),
+        }
+      );
+      const telegramResult = (await telegramResponse.json()) as {
+        ok?: boolean;
+        description?: string;
+      };
+      if (!telegramResponse.ok || !telegramResult.ok) {
+        throw new Error(telegramResult.description || `Код ошибки: ${telegramResponse.status}`);
+      }
+
+      // Параллельное письмо через Web3Forms — не блокирует успех заявки.
+      fetch(WEB3FORMS_ENDPOINT, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -111,17 +151,14 @@ export function Booking() {
           access_key: WEB3FORMS_ACCESS_KEY,
           subject: 'Новая заявка с сайта Drivepoint',
           from_name: 'Сайт Drivepoint',
-          'Имя клиента': fields.name.trim(),
-          'Телефон': fields.phone.trim(),
-          'Марка автомобиля': fields.carBrand.trim(),
+          'Имя клиента': name,
+          'Телефон': phone,
+          'Марка автомобиля': carBrand,
           'Услуга / Комментарий': fields.service,
           'Желаемая дата': fields.date,
         }),
-      });
-      const result = (await response.json()) as { success?: boolean; message?: string };
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || `Код ошибки: ${response.status}`);
-      }
+      }).catch(() => undefined);
+
       setStatus('sent');
       setFields(INITIAL);
       setTouched({});
