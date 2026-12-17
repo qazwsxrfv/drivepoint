@@ -6,8 +6,15 @@ import { Advantages } from '@/sections/Advantages';
 import { Booking } from '@/sections/Booking';
 import { Contacts } from '@/sections/Contacts';
 import { Footer } from '@/sections/Footer';
+import Admin from '../Admin';
 
 function App() {
+  const path = window.location.pathname.replace(/\/+$/, '');
+
+  if (path === '/admin') {
+    return <Admin />;
+  }
+
   return (
     <div className="min-h-screen bg-graphite-900 text-zinc-100">
       <a
